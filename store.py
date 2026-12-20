@@ -256,40 +256,41 @@ def get_store_counts(client: genai.Client, store_name: str) -> dict[str, int]:
     }
 
 
-def upload_missing_articles(
+def sync_articles(
     client: genai.Client,
     store_name: str,
     paths: list[Path],
 ) -> dict[str, int]:
-    """Upload articles one by one, skipping article_ids already in the store.
+    """Upload only new or changed articles, comparing sha256 hashes with the store.
 
-    Safe to re-run after an interruption: finished uploads are found in the store.
-    Chunk counts are tiktoken estimates; the API does not report them.
+    ADDED: article_id not in the store. UPDATED: hash differs; the new version is
+    uploaded first, then the old document is deleted. SKIPPED: hash is the same.
+    A failure on one article is logged and the run continues.
+    Chunk counts are tiktoken estimates because the API does not report them.
     """
-    existing = list_store_state(client, store_name)
-    counts = {"uploaded": 0, "skipped": 0, "failed": 0, "estimated_chunks": 0}
+    state = list_store_state(client, store_name)
+    counts = {"added": 0, "updated": 0, "skipped": 0, "failed": 0, "estimated_chunks": 0}
 
     for number, path in enumerate(paths, start=1):
-        article_id = path.stem.split("-", 1)[0]
-        if article_id in existing:
+        info = parse_article_info(path)
+        existing = state.get(info["article_id"])
+
+        if existing and hash_matches(existing["hash"], info["hash"]):
             counts["skipped"] += 1
             continue
+
+        status = "updated" if existing else "added"
         try:
             result = upload_article(client, store_name, path)
+            if existing:
+                delete_document(client, existing["document_name"])
         except Exception as exc:
             counts["failed"] += 1
             print(f"[{number}/{len(paths)}] FAILED {path.name}: {exc}")
             continue
-        counts["uploaded"] += 1
-        counts["estimated_chunks"] += result["estimated_chunks"]
-        print(
-            f"[{number}/{len(paths)}] uploaded {path.name} "
-            f"(running total: {counts['uploaded']} files, "
-            f"~{counts['estimated_chunks']} chunks, estimate)"
-        )
 
-    print(
-        f"done: uploaded={counts['uploaded']} skipped={counts['skipped']} "
-        f"failed={counts['failed']} files, ~{counts['estimated_chunks']} chunks (estimate)"
-    )
+        counts[status] += 1
+        counts["estimated_chunks"] += result["estimated_chunks"]
+        print(f"[{number}/{len(paths)}] {status.upper()} {path.name}")
+
     return counts
