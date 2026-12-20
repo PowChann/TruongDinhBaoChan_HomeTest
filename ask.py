@@ -4,10 +4,10 @@ import os
 import sys
 
 from dotenv import load_dotenv
-from google.genai import types
+from google.genai import errors, types
 
 from prompts import SYSTEM_PROMPT
-from store import find_store_by_name, make_client
+from store import call_with_retry, find_store_by_name, make_client
 
 
 def _format_citations(response) -> list[str]:
@@ -80,20 +80,27 @@ def main() -> int:
         )
         return 1
 
-    response = client.models.generate_content(
-        model=model,
-        contents=question,
-        config=types.GenerateContentConfig(
-            system_instruction=SYSTEM_PROMPT,
-            tools=[
-                types.Tool(
-                    file_search=types.FileSearch(
-                        file_search_store_names=[store.name]
-                    )
-                )
-            ],
-        ),
-    )
+    try:
+        response = call_with_retry(
+            lambda: client.models.generate_content(
+                model=model,
+                contents=question,
+                config=types.GenerateContentConfig(
+                    system_instruction=SYSTEM_PROMPT,
+                    tools=[
+                        types.Tool(
+                            file_search=types.FileSearch(
+                                file_search_store_names=[store.name]
+                            )
+                        )
+                    ],
+                ),
+            ),
+            "generate_content",
+        )
+    except errors.APIError as exc:
+        print(f"Gemini request failed: {exc.code} {exc.status}: {exc.message}", file=sys.stderr)
+        return 1
 
     print(f"Model: {model}")
     print(f"Store: {store.display_name} ({store.name})")
