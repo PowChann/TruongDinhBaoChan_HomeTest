@@ -30,8 +30,8 @@ It exits 1 only if the run cannot start (e.g. missing `GEMINI_API_KEY`).
 ## Run with Docker
 
 ```bash
-docker build -t hc-sync .
-docker run --rm -e GEMINI_API_KEY=... -e FILE_SEARCH_STORE_NAME=... hc-sync
+docker build -t optibot .
+docker run --rm -e GEMINI_API_KEY=... -e FILE_SEARCH_STORE_NAME=... optibot
 ```
 
 ## Chunking strategy
