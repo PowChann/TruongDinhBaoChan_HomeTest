@@ -1,0 +1,4 @@
+requests==2.32.5
+markdownify==1.2.4
+beautifulsoup4==4.15.0
+soupsieve==4.1.6
