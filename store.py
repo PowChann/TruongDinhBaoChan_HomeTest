@@ -254,3 +254,42 @@ def get_store_counts(client: genai.Client, store_name: str) -> dict[str, int]:
         "failed": int(store.failed_documents_count or 0),
         "size_bytes": int(store.size_bytes or 0),
     }
+
+
+def upload_missing_articles(
+    client: genai.Client,
+    store_name: str,
+    paths: list[Path],
+) -> dict[str, int]:
+    """Upload articles one by one, skipping article_ids already in the store.
+
+    Safe to re-run after an interruption: finished uploads are found in the store.
+    Chunk counts are tiktoken estimates; the API does not report them.
+    """
+    existing = list_store_state(client, store_name)
+    counts = {"uploaded": 0, "skipped": 0, "failed": 0, "estimated_chunks": 0}
+
+    for number, path in enumerate(paths, start=1):
+        article_id = path.stem.split("-", 1)[0]
+        if article_id in existing:
+            counts["skipped"] += 1
+            continue
+        try:
+            result = upload_article(client, store_name, path)
+        except Exception as exc:
+            counts["failed"] += 1
+            print(f"[{number}/{len(paths)}] FAILED {path.name}: {exc}")
+            continue
+        counts["uploaded"] += 1
+        counts["estimated_chunks"] += result["estimated_chunks"]
+        print(
+            f"[{number}/{len(paths)}] uploaded {path.name} "
+            f"(running total: {counts['uploaded']} files, "
+            f"~{counts['estimated_chunks']} chunks, estimate)"
+        )
+
+    print(
+        f"done: uploaded={counts['uploaded']} skipped={counts['skipped']} "
+        f"failed={counts['failed']} files, ~{counts['estimated_chunks']} chunks (estimate)"
+    )
+    return counts
