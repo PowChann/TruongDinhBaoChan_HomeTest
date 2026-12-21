@@ -55,12 +55,19 @@ the old one deleted), same hash -> skipped. No local manifest or database.
 GitHub Actions (`.github/workflows/daily.yml`), every day at 02:00 UTC and on
 manual dispatch. Repository secrets: `GEMINI_API_KEY`, `FILE_SEARCH_STORE_NAME`.
 
-Job logs: **TODO: paste the URL of a workflow run here**
+Job logs: [successful run](https://github.com/PowChann/TruongDinhBaoChan_HomeTest/actions/runs/50714914077)
+(GitHub asks you to sign in to view logs) and
+[all runs](https://github.com/PowChann/TruongDinhBaoChan_HomeTest/actions/workflows/daily.yml).
+The `main.py` step ends with `added=0 updated=0 skipped=399 failed=0`:
+
+![Job log](docs/job-logs.png)
 
 ## Sample answer
 
-**TODO: add screenshot** of `python ask.py "How do I add a YouTube video?"`
-(taken from the output of `ask.py`, not from the AI Studio UI).
+Output of `python ask.py "How do I add a YouTube video?"` (taken from `ask.py`,
+not from the AI Studio UI, which cannot attach this store):
+
+![Sample answer](docs/sample-answer.png)
 
 ## Model
 
@@ -76,4 +83,3 @@ pricing page, but my one test hit a 503, so it is untested).
   simulated edit on a throwaway store (`updated=1`). The per-article failure
   path was not exercised.
 - Only GitHub Actions for scheduling; no separate cloud platform.
-- Tested the Docker image on Python 3.12; local runs used Python 3.14.
